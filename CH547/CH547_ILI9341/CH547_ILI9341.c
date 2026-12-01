@@ -1,8 +1,10 @@
 #include "CH547.H"
 #include "CH547_GPIO.h"
 #include "CH547_RCC.h"
-#include "CH547_SPI.h"
 #include "CH547_ILI9341.h"
+#if(ILI9341_USE_SPI)
+#include "CH547_SPI.h"
+#endif
 
 UINT16 ili9341_fill_color;
 UINT16 ili9341_text_bg_color;
@@ -102,12 +104,24 @@ UINT8 code ili9341_8x8_font[1024] = {
 
 void ili9341_init(void)
 {
+	ili9341_cs_release();
+	ili9341_enter_data_mode();
+#if(!ILI9341_USE_SPI)
+	gpio_set_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+	gpio_set_pin(ILI9341_PORT_RD, ILI9341_PIN_RD);
+#endif
 	gpio_clear_pin(ILI9341_PORT_RST, ILI9341_PIN_RST);
 	rcc_delay_us(10);
 	gpio_set_pin(ILI9341_PORT_RST, ILI9341_PIN_RST);
-	ili9341_cs_release();
-	spi_init(ILI9341_SPI_CLK_DIV, SPI_MODE_3);
 	rcc_delay_ms(120);
+	
+#if(ILI9341_USE_SPI)
+	spi_init(ILI9341_SPI_CLK_DIV, SPI_MODE_3);
+#else
+	gpio_set_mode(GPIO_MODE_PP, ILI9341_PORT_DB_L, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_set_mode(GPIO_MODE_PP, ILI9341_PORT_DB_H, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_write_port(ILI9341_PORT_DB_H, 0x00);
+#endif
 	
 	ili9341_write_command(0xEF);	//undocumented mystery command
 	ili9341_write_data_single(0x03);
@@ -196,81 +210,202 @@ void ili9341_init(void)
 
 void ili9341_write_command(UINT8 command)
 {
+#if(ILI9341_USE_SPI)
 	ili9341_enter_command_mode();
 	ili9341_cs_assert();
 	(void)spi_transfer(command);
 	ili9341_cs_release();
+#else
+	ili9341_cs_assert();
+	ili9341_enter_command_mode();
+	gpio_write_port(ILI9341_PORT_DB_L, command);
+	gpio_clear_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+	gpio_set_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+	ili9341_cs_release();
+#endif
 }
 
 void ili9341_write_data_single(UINT8 val)
 {
+#if(ILI9341_USE_SPI)
 	ili9341_enter_data_mode();
 	ili9341_cs_assert();
 	(void)spi_transfer(val);
 	ili9341_cs_release();
+#else
+	ili9341_cs_assert();
+	ili9341_enter_data_mode();
+	gpio_write_port(ILI9341_PORT_DB_L, val);
+	gpio_clear_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+	gpio_set_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+	ili9341_cs_release();
+#endif
 }
 
 void ili9341_write_data(UINT8* src, UINT16 len)
 {
+#if(ILI9341_USE_SPI)
 	ili9341_enter_data_mode();
 	ili9341_cs_assert();
 	(void)spi_bulk_out(src, len);
 	ili9341_cs_release();
+#else
+	ili9341_cs_assert();
+	ili9341_enter_data_mode();
+	while(len--)
+	{
+		gpio_write_port(ILI9341_PORT_DB_L, *src);
+		gpio_clear_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+		gpio_set_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+		++src;
+	}
+	ili9341_cs_release();
+#endif
 }
 
 UINT8 ili9341_read_data_single(void)
 {
 	UINT8 temp;
+#if(ILI9341_USE_SPI)
 	ili9341_enter_data_mode();
 	ili9341_cs_assert();
 	temp = spi_transfer(0x00);
 	ili9341_cs_release();
+#else
+	ili9341_cs_assert();
+	ili9341_enter_data_mode();
+	gpio_set_mode(GPIO_MODE_INPUT, ILI9341_PORT_DB_L, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_set_mode(GPIO_MODE_INPUT, ILI9341_PORT_DB_H, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_clear_pin(ILI9341_PORT_RD, ILI9341_PIN_RD);
+	temp = gpio_read_port(ILI9341_PORT_DB_L);
+	gpio_set_pin(ILI9341_PORT_RD, ILI9341_PIN_RD);
+	ili9341_cs_release();
+	gpio_set_mode(GPIO_MODE_PP, ILI9341_PORT_DB_L, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_set_mode(GPIO_MODE_PP, ILI9341_PORT_DB_H, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+#endif
 	return temp;
 }
 
 void ili9341_read_data(UINT8* dest, UINT16 len)
 {
+#if(ILI9341_USE_SPI)
 	ili9341_enter_data_mode();
 	ili9341_cs_assert();
 	(void)spi_bulk_in(dest, 0x00, len);
 	ili9341_cs_release();
+#else
+	ili9341_cs_assert();
+	ili9341_enter_data_mode();
+	gpio_set_mode(GPIO_MODE_INPUT, ILI9341_PORT_DB_L, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_set_mode(GPIO_MODE_INPUT, ILI9341_PORT_DB_H, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	while(len--)
+	{
+		gpio_clear_pin(ILI9341_PORT_RD, ILI9341_PIN_RD);
+		*dest = gpio_read_port(ILI9341_PORT_DB_L);
+		gpio_set_pin(ILI9341_PORT_RD, ILI9341_PIN_RD);
+		++dest;
+	}
+	ili9341_cs_release();
+	gpio_set_mode(GPIO_MODE_PP, ILI9341_PORT_DB_L, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_set_mode(GPIO_MODE_PP, ILI9341_PORT_DB_H, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+#endif
 }
 
 void ili9341_write_gram_single(UINT16 val)
 {
+#if(ILI9341_USE_SPI)
 	ili9341_enter_data_mode();
 	ili9341_cs_assert();
 	(void)spi_transfer((UINT8)(val >> 8));
 	(void)spi_transfer((UINT8)val);
 	ili9341_cs_release();
+#else
+	ili9341_cs_assert();
+	ili9341_enter_data_mode();
+	gpio_write_port(ILI9341_PORT_DB_H, (UINT8)(val >> 8));
+	gpio_write_port(ILI9341_PORT_DB_L, (UINT8)val);
+	gpio_clear_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+	gpio_set_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+	ili9341_cs_release();
+#endif	
 }
 
 void ili9341_write_gram(UINT16* src, UINT16 len)
 {
+#if(ILI9341_USE_SPI)
 	ili9341_enter_data_mode();
 	ili9341_cs_assert();
 	(void)spi_bulk_out((UINT8*)src, len << 1);
 	ili9341_cs_release();
+#else
+	UINT16 data val;
+	ili9341_cs_assert();
+	ili9341_enter_data_mode();
+	while(len--)
+	{
+		val = *src;
+		gpio_write_port(ILI9341_PORT_DB_H, (UINT8)(val >> 8));
+		gpio_write_port(ILI9341_PORT_DB_L, (UINT8)val);
+		gpio_clear_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+		gpio_set_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+		++src;
+	}
+	ili9341_cs_release();
+#endif
 }
 
 UINT16 ili9341_read_gram_single(void)
 {
 	UINT16 temp;
+#if(ILI9341_USE_SPI)
 	ili9341_enter_data_mode();
 	ili9341_cs_assert();
 	temp = spi_transfer(0x00);
 	temp <<= 8;
 	temp |= spi_transfer(0x00);
 	ili9341_cs_release();
+#else
+	ili9341_cs_assert();
+	ili9341_enter_data_mode();
+	gpio_set_mode(GPIO_MODE_INPUT, ILI9341_PORT_DB_L, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_set_mode(GPIO_MODE_INPUT, ILI9341_PORT_DB_H, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_clear_pin(ILI9341_PORT_RD, ILI9341_PIN_RD);
+	temp = gpio_read_port(ILI9341_PORT_DB_H);
+	temp <<= 8;
+	temp |= gpio_read_port(ILI9341_PORT_DB_L);
+	gpio_set_pin(ILI9341_PORT_RD, ILI9341_PIN_RD);
+	ili9341_cs_release();
+	gpio_set_mode(GPIO_MODE_PP, ILI9341_PORT_DB_L, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_set_mode(GPIO_MODE_PP, ILI9341_PORT_DB_H, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+#endif
 	return temp;
 }
 
 void ili9341_read_gram(UINT16* dest, UINT16 len)
 {
+#if(ILI9341_USE_SPI)
 	ili9341_enter_data_mode();
 	ili9341_cs_assert();
 	(void)spi_bulk_in((UINT8*)dest, 0x00, len << 1);
 	ili9341_cs_release();
+#else
+	ili9341_cs_assert();
+	ili9341_enter_data_mode();
+	gpio_set_mode(GPIO_MODE_INPUT, ILI9341_PORT_DB_L, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_set_mode(GPIO_MODE_INPUT, ILI9341_PORT_DB_H, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	while(len--)
+	{
+		gpio_clear_pin(ILI9341_PORT_RD, ILI9341_PIN_RD);
+		*dest = gpio_read_port(ILI9341_PORT_DB_H);
+		*dest <<= 8;
+		*dest |= gpio_read_port(ILI9341_PORT_DB_L);
+		gpio_set_pin(ILI9341_PORT_RD, ILI9341_PIN_RD);
+		++dest;
+	}
+	ili9341_cs_release();
+	gpio_set_mode(GPIO_MODE_PP, ILI9341_PORT_DB_L, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+	gpio_set_mode(GPIO_MODE_PP, ILI9341_PORT_DB_H, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
+#endif
 }
 
 void ili9341_set_gram_window(UINT16 row, UINT16 col, UINT16 width, UINT16 height)
@@ -307,12 +442,7 @@ void ili9341_set_pixel(UINT16 row, UINT16 col, UINT16 color)
 	ili9341_write_data_single((UINT8)row);
 	
 	ili9341_write_command(ILI9341_COM_MEMORY_WRITE);
-	
-	ili9341_enter_data_mode();
-	ili9341_cs_assert();
-	(void)spi_transfer((UINT8)(color >> 8));
-	(void)spi_transfer((UINT8)color);
-	ili9341_cs_release();
+	ili9341_write_gram_single(color);
 }
 
 void ili9341_fill_rectangle(UINT16 row, UINT16 col, UINT16 width, UINT16 height)
@@ -325,8 +455,15 @@ void ili9341_fill_rectangle(UINT16 row, UINT16 col, UINT16 width, UINT16 height)
 	ili9341_cs_assert();
 	while(num_pixels--)
 	{
+#if(ILI9341_USE_SPI)
 		(void)spi_transfer((UINT8)(ili9341_fill_color >> 8));
 		(void)spi_transfer((UINT8)ili9341_fill_color);
+#else
+		gpio_write_port(ILI9341_PORT_DB_H, (UINT8)(ili9341_fill_color >> 8));
+		gpio_write_port(ILI9341_PORT_DB_L, (UINT8)ili9341_fill_color);
+		gpio_clear_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+		gpio_set_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+#endif
 	}
 	ili9341_cs_release();
 }
@@ -362,13 +499,27 @@ UINT16 ili9341_draw_text(UINT16 row, UINT16 col, const char* str)
 			{
 				if(font_byte & 0x80)
 				{
+#if(ILI9341_USE_SPI)
 					(void)spi_transfer((UINT8)(ili9341_text_fg_color >> 8));
 					(void)spi_transfer((UINT8)ili9341_text_fg_color);
+#else
+					gpio_write_port(ILI9341_PORT_DB_H, (UINT8)(ili9341_text_fg_color >> 8));
+					gpio_write_port(ILI9341_PORT_DB_L, (UINT8)ili9341_text_fg_color);
+					gpio_clear_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+					gpio_set_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+#endif
 				}
 				else
 				{
+#if(ILI9341_USE_SPI)
 					(void)spi_transfer((UINT8)(ili9341_text_bg_color >> 8));
 					(void)spi_transfer((UINT8)ili9341_text_bg_color);
+#else
+					gpio_write_port(ILI9341_PORT_DB_H, (UINT8)(ili9341_text_bg_color >> 8));
+					gpio_write_port(ILI9341_PORT_DB_L, (UINT8)ili9341_text_bg_color);
+					gpio_clear_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+					gpio_set_pin(ILI9341_PORT_WR, ILI9341_PIN_WR);
+#endif
 				}
 				font_byte = font_byte << 1;
 			}

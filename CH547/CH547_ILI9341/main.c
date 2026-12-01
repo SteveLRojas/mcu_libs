@@ -16,16 +16,17 @@ char code str_bear[] = "Bear\n";
 char code str_bad_command[] = "Bad command!\n";
 
 //Pins:
-// DISP_RST = P12
-// DISP_DC = P13
-// DISP_CS = P14
-// DISP_SDI = P15
-// DISP_SDO = P16
-// DISP_SCL = P17
+// DISP_DB_L = P0
+// DISP_DB_H = P1
 // LED0 = P20
 // LED1 = P21
 // LED2 = P22
 // LED3 = P23
+// DISP_RD = P30
+// DISP_CS = P31
+// DISP_RST = P32
+// DISP_DC = P44
+// DISP_WR = P45
 // USB_DM = P50
 // USB_DP = P51
 
@@ -101,9 +102,8 @@ int main()
 	gpio_set_mode(GPIO_MODE_PP, GPIO_PORT_2, GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);	//LED3, LED2, LED1, LED0
 	
 	// Configure display pins
-	gpio_set_mode(GPIO_MODE_PP, GPIO_PORT_1, GPIO_PIN_7 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2);	//DISP_SCL, DISP_SDI, DISP_CS, DISP_DC, DISP_RST
-	gpio_set_mode(GPIO_MODE_INPUT, GPIO_PORT_1, GPIO_PIN_6);	//DISP_SDO
-	gpio_set_pin(GPIO_PORT_1, GPIO_PIN_4);
+	gpio_set_mode(GPIO_MODE_PP, GPIO_PORT_3, GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);	//DISP_RST, DISP_CS, DISP_RD
+	gpio_set_mode(GPIO_MODE_PP, GPIO_PORT_4, GPIO_PIN_5 | GPIO_PIN_4);	//DISP_WR, DISP_DC
 	
 	timer_init(TIMER_0, NULL);
 	timer_set_period(TIMER_0, FREQ_SYS / 1000ul);	//period is 1ms

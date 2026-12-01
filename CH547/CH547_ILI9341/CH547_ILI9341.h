@@ -1,15 +1,24 @@
 #ifndef _CH547_ILI9341_H_
 #define _CH547_ILI9341_H_
 
-//HINT: Pin options. Use defines from GPIO and SPI libraries.
-#define ILI9341_PORT_RST	GPIO_PORT_1
-#define ILI9341_PORT_DC		GPIO_PORT_1
-#define ILI9341_PORT_CS		GPIO_PORT_1
+//HINT: Pin options. Use defines from GPIO library.
+//HINT: for parallel interface only
+#define ILI9341_PORT_DB_L	GPIO_PORT_0
+#define ILI9341_PORT_DB_H	GPIO_PORT_1
+#define ILI9341_PORT_WR		GPIO_PORT_4
+#define ILI9341_PORT_RD		GPIO_PORT_3
+#define ILI9341_PIN_WR		GPIO_PIN_5
+#define ILI9341_PIN_RD		GPIO_PIN_0
+//HINT: for parallel and SPI interface
+#define ILI9341_PORT_RST	GPIO_PORT_3
+#define ILI9341_PORT_CS		GPIO_PORT_3
+#define ILI9341_PORT_DC		GPIO_PORT_4
 #define ILI9341_PIN_RST		GPIO_PIN_2
-#define ILI9341_PIN_DC		GPIO_PIN_3
-#define ILI9341_PIN_CS		GPIO_PIN_4
+#define ILI9341_PIN_CS		GPIO_PIN_1
+#define ILI9341_PIN_DC		GPIO_PIN_4
 
 //HINT: The maximum clock speed is 6.66 MHz.
+#define ILI9341_USE_SPI		0
 #define ILI9341_SPI_CLK_DIV	12
 
 //HINT: Default settings

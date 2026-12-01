@@ -106,9 +106,9 @@ void hx8346_init(void)
 	gpio_set_pin(HX8346_PORT_RS, HX8346_PIN_RS);
 	gpio_set_pin(HX8346_PORT_WR, HX8346_PIN_WR);
 	gpio_set_pin(HX8346_PORT_RD, HX8346_PIN_RD);
-	gpio_clear_pin(HX8346_PORT_RS, HX8346_PIN_RST);
+	gpio_clear_pin(HX8346_PORT_RST, HX8346_PIN_RST);
 	rcc_delay_us(10);
-	gpio_set_pin(HX8346_PORT_RS, HX8346_PIN_RST);
+	gpio_set_pin(HX8346_PORT_RST, HX8346_PIN_RST);
 	rcc_delay_ms(120);	//120ms needed before STB out command
 	
 	gpio_set_mode(GPIO_MODE_PP, HX8346_PORT_DB_L, GPIO_PIN_7 | GPIO_PIN_6 | GPIO_PIN_5 | GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_2 | GPIO_PIN_1 | GPIO_PIN_0);
